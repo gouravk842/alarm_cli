@@ -6,6 +6,32 @@ A Python command-line alarm clock. Set recurring alarms, run a live countdown in
 
 ---
 
+## Screenshots
+
+### Set an alarm and list
+
+![Set and list alarms](docs/screenshots/set-and-list.png)
+
+### Background status
+
+![Daemon status](docs/screenshots/status.png)
+
+### Foreground live countdown
+
+![Foreground mode](docs/screenshots/foreground.png)
+
+### Alarm fire screen
+
+![Alarm fired](docs/screenshots/alarm-fired.png)
+
+Regenerate screenshots locally:
+
+```bash
+python scripts/capture_screenshots.py
+```
+
+---
+
 ## Install
 
 ```bash
