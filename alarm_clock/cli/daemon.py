@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import time
 from typing import Annotated, Optional
 
 import typer
@@ -10,6 +9,7 @@ from rich.console import Console
 
 from alarm_clock.cli.context import get_cli_timezone
 from alarm_clock.core.manager import default_manager
+from alarm_clock.core.models import active_alarms
 from alarm_clock.core.scheduler import AlarmScheduler
 from alarm_clock.daemon.control import (
     DaemonLaunchResult,
@@ -17,7 +17,6 @@ from alarm_clock.daemon.control import (
     get_daemon_state,
     log_path,
     stop_daemon_if_running,
-    stop_daemon_process,
 )
 from alarm_clock.ui.formatting import format_countdown
 from alarm_clock.ui.live import LiveRunDisplay
@@ -28,11 +27,13 @@ console = Console()
 
 
 def _print_stale_pid_notice(stale_pid_removed: bool) -> None:
+    """Print a dim notice when a stale PID file was cleaned up."""
     if stale_pid_removed:
         console.print("[dim]Removed stale daemon PID file.[/dim]")
 
 
 def _print_daemon_launch_result(result: DaemonLaunchResult) -> None:
+    """Print daemon start feedback or exit on failure."""
     _print_stale_pid_notice(result.stale_pid_removed)
     if result.failed:
         console.print(
@@ -48,12 +49,13 @@ def _print_daemon_launch_result(result: DaemonLaunchResult) -> None:
 
 
 def _prepare_foreground_run(ctx: typer.Context, tz: str | None) -> tuple[str | None, AlarmScheduler]:
+    """Validate alarms exist and build a foreground scheduler."""
     display_tz = get_cli_timezone(ctx, tz)
     manager = default_manager()
     for message in manager.reconcile_missed(tz_name=display_tz):
         console.print(f"[yellow]![/yellow] {message}")
 
-    active = [alarm for alarm in manager.alarms if alarm.status in {"active", "snoozed"}]
+    active = active_alarms(manager.alarms)
     if not active:
         console.print("[yellow]No active alarms.[/yellow] Use [bold]alarm set[/bold] first.")
         raise typer.Exit(code=1)
@@ -86,6 +88,7 @@ def run_foreground_alias(
 
 
 def _switch_to_foreground(ctx: typer.Context, tz: str | None) -> None:
+    """Stop background mode and run the live foreground scheduler."""
     stop_result = stop_daemon_if_running()
     _print_stale_pid_notice(stop_result.stale_pid_removed)
     if stop_result.still_running and stop_result.pid is not None:
@@ -135,23 +138,21 @@ def start_background() -> None:
 def stop_daemon() -> None:
     """Stop the background alarm daemon."""
     state = get_daemon_state()
-    if state.stale_pid_removed:
-        console.print("[dim]Removed stale daemon PID file.[/dim]")
+    _print_stale_pid_notice(state.stale_pid_removed)
 
     if not state.running or state.pid is None:
         console.print("[yellow]Daemon is not running.[/yellow] Use [bold]alarm background[/bold] to launch it.")
         raise typer.Exit(code=0)
 
-    stop_daemon_process(state.pid)
-    for _ in range(20):
-        if not get_daemon_state().running:
-            console.print(f"[green]✓[/green]  Daemon stopped (PID {state.pid})")
-            return
-        time.sleep(0.1)
+    pid = state.pid
+    result = stop_daemon_if_running()
+    if result.still_running:
+        console.print(
+            f"[yellow]Sent stop signal to PID {pid}, but the daemon is still shutting down.[/yellow]"
+        )
+        return
 
-    console.print(
-        f"[yellow]Sent stop signal to PID {state.pid}, but the daemon is still shutting down.[/yellow]"
-    )
+    console.print(f"[green]✓[/green]  Daemon stopped (PID {pid})")
 
 
 @daemon_app.command("status")
@@ -169,7 +170,7 @@ def daemon_status(
         console.print("[dim]Removed stale daemon PID file.[/dim]")
 
     manager = default_manager()
-    active = [alarm for alarm in manager.alarms if alarm.status in {"active", "snoozed"}]
+    active = active_alarms(manager.alarms)
     scheduler = AlarmScheduler(manager=manager)
     next_alarm = scheduler.next_alarm()
 

@@ -9,21 +9,24 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from alarm_clock.storage.json_store import DEFAULT_CONFIG_DIR, get_config_dir
+from alarm_clock.storage.json_store import get_config_dir
 
 PID_FILENAME = "daemon.pid"
 LOG_FILENAME = "daemon.log"
 
 
 def pid_path(config_dir: Path | None = None) -> Path:
+    """Return the daemon PID file path."""
     return (config_dir or get_config_dir()) / PID_FILENAME
 
 
 def log_path(config_dir: Path | None = None) -> Path:
+    """Return the daemon log file path."""
     return (config_dir or get_config_dir()) / LOG_FILENAME
 
 
 def read_pid(path: Path | None = None) -> int | None:
+    """Read a PID from disk, returning ``None`` when missing or invalid."""
     file_path = path or pid_path()
     if not file_path.exists():
         return None
@@ -35,18 +38,21 @@ def read_pid(path: Path | None = None) -> int | None:
 
 
 def write_pid(process_id: int, path: Path | None = None) -> None:
+    """Write the current daemon PID to disk."""
     file_path = path or pid_path()
     file_path.parent.mkdir(parents=True, exist_ok=True)
     file_path.write_text(str(process_id), encoding="utf-8")
 
 
 def remove_pid(path: Path | None = None) -> None:
+    """Delete the PID file when the daemon exits."""
     file_path = path or pid_path()
     if file_path.exists():
         file_path.unlink()
 
 
 def is_process_alive(process_id: int) -> bool:
+    """Return whether ``process_id`` refers to a running process."""
     if process_id <= 0:
         return False
     try:
@@ -54,12 +60,13 @@ def is_process_alive(process_id: int) -> bool:
     except ProcessLookupError:
         return False
     except PermissionError:
+        # Process exists but belongs to another user.
         return True
     return True
 
 
 def cleanup_stale_pid(path: Path | None = None) -> bool:
-    """Remove a PID file when its process is not running. Returns True if removed."""
+    """Remove a PID file when its process is not running."""
     file_path = path or pid_path()
     process_id = read_pid(file_path)
     if process_id is None:
@@ -75,6 +82,8 @@ def cleanup_stale_pid(path: Path | None = None) -> bool:
 
 @dataclass(frozen=True)
 class DaemonState:
+    """Snapshot of whether the background daemon is running."""
+
     running: bool
     pid: int | None = None
     stale_pid_removed: bool = False
@@ -82,6 +91,8 @@ class DaemonState:
 
 @dataclass(frozen=True)
 class DaemonLaunchResult:
+    """Outcome of attempting to start the background daemon."""
+
     started: bool
     already_running: bool
     pid: int | None = None
@@ -91,6 +102,8 @@ class DaemonLaunchResult:
 
 @dataclass(frozen=True)
 class DaemonStopResult:
+    """Outcome of attempting to stop the background daemon."""
+
     stopped: bool = False
     pid: int | None = None
     still_running: bool = False
@@ -98,6 +111,7 @@ class DaemonStopResult:
 
 
 def get_daemon_state(path: Path | None = None) -> DaemonState:
+    """Inspect the PID file and whether the referenced process is alive."""
     file_path = path or pid_path()
     process_id = read_pid(file_path)
     if process_id is None:
@@ -146,6 +160,7 @@ def ensure_daemon_running(*, config_dir: Path | None = None) -> DaemonLaunchResu
         )
 
     process = launch_daemon(config_dir=config_dir)
+    # Give the worker time to write daemon.pid before we inspect it.
     time.sleep(0.2)
 
     if process.poll() is not None:
@@ -194,4 +209,5 @@ def stop_daemon_if_running(*, config_dir: Path | None = None) -> DaemonStopResul
 
 
 def stop_daemon_process(process_id: int) -> None:
+    """Send SIGTERM to the daemon worker."""
     os.kill(process_id, signal.SIGTERM)

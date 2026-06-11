@@ -13,8 +13,6 @@ from alarm_clock.utils.timezone_config import effective_timezone
 def get_cli_timezone(
     ctx: typer.Context,
     override: Optional[str] = None,
-    *,
-    alarm_timezone: Optional[str] = None,
 ) -> str | None:
     """Resolve the effective timezone for a command invocation."""
     global_tz = None
@@ -23,6 +21,5 @@ def get_cli_timezone(
     config_tz = get_app_config().timezone
     return effective_timezone(
         override=override or global_tz,
-        alarm_timezone=alarm_timezone,
         config_timezone=config_tz,
     )

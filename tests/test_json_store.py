@@ -7,7 +7,7 @@ from pathlib import Path
 
 from alarm_clock.core.manager import AlarmManager
 from alarm_clock.core.models import Alarm
-from alarm_clock.storage.json_store import AlarmStore
+from alarm_clock.storage.json_store import AlarmStore, get_config_dir
 
 
 def _sample_alarm(alarm_id: int = 1) -> Alarm:
@@ -103,3 +103,8 @@ def test_manager_delete(tmp_path: Path) -> None:
     reloaded = AlarmManager(store=store)
     reloaded.load()
     assert reloaded.alarms == []
+
+
+def test_get_config_dir_honors_xdg_config_home(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg-config"))
+    assert get_config_dir() == tmp_path / "xdg-config" / "alarm-clock"

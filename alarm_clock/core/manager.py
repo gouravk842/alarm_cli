@@ -10,28 +10,32 @@ from alarm_clock.core.models import Alarm, AlarmStatus, utc_now
 from alarm_clock.storage.config_store import get_app_config
 from alarm_clock.storage.json_store import AlarmStore
 from alarm_clock.utils.recurrence import reconcile_missed_alarms
-from alarm_clock.utils.time_parser import local_schedule_time, parse_time_components
+from alarm_clock.utils.time_parser import local_schedule_time
 from alarm_clock.utils.timezone_config import resolve_timezone_name
 
 
 @dataclass
 class AlarmManager:
-    """In-memory alarm collection that persists through AlarmStore."""
+    """In-memory alarm collection synchronized with ``AlarmStore``."""
 
     store: AlarmStore = field(default_factory=AlarmStore)
     alarms: list[Alarm] = field(default_factory=list)
     _next_id: int = 1
 
     def load(self) -> None:
+        """Load alarms from disk into memory."""
         self.alarms, self._next_id = self.store.load()
 
     def save(self) -> None:
+        """Persist the in-memory alarm list."""
         self.store.save(self.alarms, next_id=self._next_id)
 
     def reload(self) -> None:
+        """Re-read alarms from disk (used by the scheduler each tick)."""
         self.load()
 
     def reconcile_missed(self, *, tz_name: str | None = None) -> list[str]:
+        """Reschedule or mark fired alarms that became due while offline."""
         messages = reconcile_missed_alarms(self.alarms, tz_name=tz_name)
         if messages:
             self.save()
@@ -50,6 +54,7 @@ class AlarmManager:
         tz_name: str | None = None,
         timezone: str | None = None,
     ) -> Alarm:
+        """Create a new alarm, assign an ID, and persist it."""
         if schedule_hour is None or schedule_minute is None:
             schedule_hour, schedule_minute = local_schedule_time(fire_at_utc, tz_name)
 
@@ -77,39 +82,21 @@ class AlarmManager:
         self.save()
         return alarm
 
-    def add_from_time_string(
-        self,
-        *,
-        time_str: str,
-        label: str,
-        repeat: Optional[str] = None,
-        tz_name: str | None = None,
-    ) -> Alarm:
-        from alarm_clock.utils.recurrence import initial_fire_utc
-
-        fire_at_utc = initial_fire_utc(time_str, repeat=repeat, tz_name=tz_name)
-        hour, minute = parse_time_components(time_str)
-        return self.add(
-            label=label,
-            fire_at_utc=fire_at_utc,
-            repeat=repeat,
-            schedule_hour=hour,
-            schedule_minute=minute,
-            tz_name=tz_name,
-        )
-
     def get(self, alarm_id: int) -> Optional[Alarm]:
+        """Return an alarm by ID, or ``None`` when missing."""
         for alarm in self.alarms:
             if alarm.id == alarm_id:
                 return alarm
         return None
 
     def list_all(self, include_inactive: bool = False) -> list[Alarm]:
+        """Return alarms for display; fired alarms are hidden by default."""
         if include_inactive:
             return list(self.alarms)
         return [alarm for alarm in self.alarms if alarm.status != "fired"]
 
     def delete(self, alarm_id: int) -> bool:
+        """Delete one alarm. Returns ``False`` when the ID does not exist."""
         before = len(self.alarms)
         self.alarms = [alarm for alarm in self.alarms if alarm.id != alarm_id]
         if len(self.alarms) == before:
@@ -118,12 +105,14 @@ class AlarmManager:
         return True
 
     def delete_all(self) -> int:
+        """Delete every alarm and return how many were removed."""
         count = len(self.alarms)
         self.alarms.clear()
         self.save()
         return count
 
     def update(self, alarm: Alarm) -> None:
+        """Replace an existing alarm after scheduler or CLI changes."""
         for index, existing in enumerate(self.alarms):
             if existing.id == alarm.id:
                 self.alarms[index] = alarm
@@ -133,6 +122,7 @@ class AlarmManager:
 
 
 def default_manager() -> AlarmManager:
+    """Return a manager loaded from the default storage location."""
     manager = AlarmManager()
     manager.load()
     return manager

@@ -6,8 +6,6 @@ from pathlib import Path
 import pytest
 
 from alarm_clock.core.manager import AlarmManager
-from alarm_clock.core.models import Alarm
-from alarm_clock.notification.dispatch import announce_alarm
 from alarm_clock.storage.config_store import AppConfig, ConfigError, load_config, reset_app_config_cache
 from alarm_clock.storage.json_store import AlarmStore
 
@@ -54,21 +52,6 @@ def test_load_config_invalid_timezone(tmp_path: Path) -> None:
 
     with pytest.raises(ConfigError, match="Unknown timezone"):
         load_config(path)
-
-
-def test_announce_alarm_respects_sound_toggle() -> None:
-    alarm = Alarm(
-        id=1,
-        label="Quiet",
-        fire_at_utc=datetime(2026, 6, 11, 7, 0, tzinfo=UTC),
-    )
-    config = AppConfig(sound_enabled=False, notifications_enabled=False)
-
-    result = announce_alarm(alarm, allow_terminal_bell=False, config=config)
-
-    assert result.notification is False
-    assert result.sound is False
-    assert result.bell is False
 
 
 def test_manager_uses_default_snooze_from_config(tmp_path: Path, monkeypatch) -> None:

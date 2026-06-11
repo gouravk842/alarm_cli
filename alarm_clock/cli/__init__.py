@@ -24,6 +24,7 @@ app.add_typer(config_app, name="config")
 
 
 def _version_callback(value: bool) -> None:
+    """Typer callback that prints the package version."""
     if value:
         typer.echo(f"alarm-clock-cli {__version__}")
         raise typer.Exit()

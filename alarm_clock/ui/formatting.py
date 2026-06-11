@@ -15,12 +15,13 @@ STATUS_BADGES: dict[AlarmStatus, tuple[str, str]] = {
 
 
 def format_status_badge(status: AlarmStatus) -> str:
+    """Return a Rich markup badge for an alarm status."""
     label, style = STATUS_BADGES.get(status, (status.upper(), "white"))
     return f"[{style}]{label}[/{style}]"
 
 
 def format_countdown(target_utc: datetime, *, now_utc: datetime | None = None) -> str:
-    """Human-readable countdown with seconds, e.g. 2h 14m 03s."""
+    """Human-readable countdown with seconds, e.g. ``2h 14m 03s``."""
     now = now_utc or datetime.now(UTC)
     delta = target_utc - now
     if delta.total_seconds() <= 0:

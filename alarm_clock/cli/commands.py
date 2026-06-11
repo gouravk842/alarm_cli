@@ -27,6 +27,7 @@ console = Console()
 
 
 def _available_ids() -> str:
+    """Return a comma-separated list of alarm IDs for error messages."""
     manager = default_manager()
     if not manager.alarms:
         return "none"
@@ -75,7 +76,6 @@ def set_alarm(
         repeat=repeat_pattern,
         schedule_hour=hour,
         schedule_minute=minute,
-        tz_name=effective_tz,
         timezone=effective_tz,
     )
 
@@ -172,7 +172,7 @@ def delete_alarm(
     console.print(f"[green]✓[/green]  Alarm #{alarm_id} ({alarm.label}) deleted")
 
 
-@commands_app.command("toggle")
+@commands_app.command("toggle", hidden=True)
 def toggle_alarm(
     alarm_id: Annotated[int, typer.Argument(help="Alarm ID to pause or resume")],
 ) -> None:
@@ -180,7 +180,7 @@ def toggle_alarm(
     typer.echo(f"Toggle alarm #{alarm_id} — not yet implemented")
 
 
-@commands_app.command("edit")
+@commands_app.command("edit", hidden=True)
 def edit_alarm(
     alarm_id: Annotated[int, typer.Argument(help="Alarm ID to edit")],
     label: Annotated[Optional[str], typer.Option("--label", "-l")] = None,
@@ -191,7 +191,7 @@ def edit_alarm(
     typer.echo(f"Edit alarm #{alarm_id} — not yet implemented")
 
 
-@commands_app.command("history")
+@commands_app.command("history", hidden=True)
 def alarm_history(
     limit: Annotated[int, typer.Option("--limit", "-n", help="Number of entries")] = 10,
 ) -> None:
@@ -199,7 +199,7 @@ def alarm_history(
     typer.echo(f"Alarm history (limit={limit}) — not yet implemented")
 
 
-@commands_app.command("snooze")
+@commands_app.command("snooze", hidden=True)
 def snooze_alarm(
     alarm_id: Annotated[int, typer.Argument(help="Alarm ID to snooze")],
     minutes: Annotated[int, typer.Option("--minutes", "-m", help="Snooze duration")] = 5,

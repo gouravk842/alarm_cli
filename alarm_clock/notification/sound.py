@@ -9,6 +9,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from alarm_clock.utils.subprocess_helpers import run_quiet_command
+
 logger = logging.getLogger(__name__)
 
 MACOS_SOUNDS = (
@@ -25,27 +27,18 @@ LINUX_SOUNDS = (
 
 
 def ring_terminal_bell() -> None:
+    """Write ASCII BEL to the best available terminal stream."""
     target = sys.stdout if sys.stdout.isatty() else sys.stderr
     target.write("\a")
     target.flush()
 
 
 def _run_command(command: list[str]) -> bool:
-    try:
-        subprocess.run(
-            command,
-            check=False,
-            timeout=5,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
-        return True
-    except (OSError, subprocess.SubprocessError) as exc:
-        logger.debug("Sound command failed (%s): %s", command[0], exc)
-        return False
+    return run_quiet_command(command)
 
 
 def _spawn_command(command: list[str]) -> bool:
+    """Start a sound command without waiting for completion."""
     try:
         subprocess.Popen(
             command,
@@ -59,6 +52,7 @@ def _spawn_command(command: list[str]) -> bool:
 
 
 def _first_existing_path(candidates: tuple[str, ...]) -> Path | None:
+    """Return the first sound file that exists on disk."""
     for candidate in candidates:
         path = Path(candidate)
         if path.exists():
@@ -67,6 +61,7 @@ def _first_existing_path(candidates: tuple[str, ...]) -> Path | None:
 
 
 def _play_macos_sound(*, blocking: bool = True) -> bool:
+    """Play a macOS system sound via ``afplay``."""
     if not shutil.which("afplay"):
         return False
     sound = _first_existing_path(MACOS_SOUNDS)
@@ -79,6 +74,7 @@ def _play_macos_sound(*, blocking: bool = True) -> bool:
 
 
 def _play_windows_sound() -> bool:
+    """Play the Windows exclamation beep."""
     try:
         import winsound
 
@@ -90,6 +86,7 @@ def _play_windows_sound() -> bool:
 
 
 def _play_linux_sound(*, blocking: bool = True) -> bool:
+    """Play a Linux sound via ``paplay`` or ``aplay``."""
     sound = _first_existing_path(LINUX_SOUNDS)
     if sound is None:
         return False

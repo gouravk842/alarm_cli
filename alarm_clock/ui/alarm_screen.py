@@ -40,6 +40,7 @@ except ImportError:  # pragma: no cover - exercised via injected read key in tes
 
 
 def _default_ring() -> None:
+    """Play configured sound plus a terminal bell."""
     settings = get_app_config()
     if settings.sound_enabled:
         play_alarm_sound_async()
@@ -47,6 +48,7 @@ def _default_ring() -> None:
 
 
 def _ascii_banner() -> Text:
+    """Build the large ALARM FIRED banner."""
     lines = [
         "╔══════════════════════════════════════════╗",
         "║                                          ║",
@@ -58,6 +60,7 @@ def _ascii_banner() -> Text:
 
 
 def _controls_text(snooze_minutes: int, *, interactive: bool) -> Group | Text:
+    """Render dismiss/snooze instructions below the alarm details."""
     if interactive:
         return Group(
             Align.center(Text("Press any key to stop the ringing", style="bold white")),
@@ -75,6 +78,7 @@ def _controls_text(snooze_minutes: int, *, interactive: bool) -> Group | Text:
 
 
 def render_alarm_screen(alarm: Alarm, snooze_minutes: int, *, interactive: bool = True) -> Panel:
+    """Build the Rich panel shown while an alarm is firing."""
     display_tz = effective_timezone(alarm_timezone=alarm.timezone)
     local_time = format_local_time(alarm.fire_at_utc, display_tz, with_zone=True)
     body = Group(
@@ -110,6 +114,7 @@ def show_alarm_screen(
     stop = threading.Event()
 
     def bell_loop() -> None:
+        """Repeat sound every second until the user responds."""
         ring()
         while not stop.wait(1.0):
             ring()
@@ -143,6 +148,8 @@ def show_alarm_screen(
 
 
 class _null_context:
+    """No-op context manager used when alternate screen mode is disabled."""
+
     def __enter__(self):
         return self
 

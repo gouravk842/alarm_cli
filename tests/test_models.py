@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime
 
-from alarm_clock.core.models import Alarm
+from alarm_clock.core.models import Alarm, active_alarms
 
 
 def test_alarm_roundtrip_dict() -> None:
@@ -41,3 +41,29 @@ def test_alarm_parses_naive_datetime_as_utc() -> None:
     assert alarm.fire_at_utc.tzinfo is not None
     assert alarm.fire_at_utc.hour == 7
     assert alarm.status == "paused"
+
+
+def test_active_alarms_filters_fired_and_paused() -> None:
+    alarms = [
+        Alarm(id=1, label="Active", fire_at_utc=datetime(2026, 6, 11, 7, 0, tzinfo=UTC)),
+        Alarm(
+            id=2,
+            label="Snoozed",
+            fire_at_utc=datetime(2026, 6, 11, 8, 0, tzinfo=UTC),
+            status="snoozed",
+        ),
+        Alarm(
+            id=3,
+            label="Paused",
+            fire_at_utc=datetime(2026, 6, 11, 9, 0, tzinfo=UTC),
+            status="paused",
+        ),
+        Alarm(
+            id=4,
+            label="Fired",
+            fire_at_utc=datetime(2026, 6, 11, 10, 0, tzinfo=UTC),
+            status="fired",
+        ),
+    ]
+
+    assert [alarm.id for alarm in active_alarms(alarms)] == [1, 2]

@@ -15,12 +15,14 @@ from alarm_clock.notification.terminal import fire_terminal_alarm
 from alarm_clock.storage.config_store import get_app_config
 from alarm_clock.utils.time_parser import format_local_time
 
+# Headless alerts repeat for this long before auto-dismiss.
 BACKGROUND_ALERT_SECONDS = 60.0
 ALERT_INTERVAL = 1.0
 NOTIFY_REPEAT_EVERY = 10.0
 
 
 def _append_log(message: str) -> None:
+    """Append a timestamped line to the daemon log."""
     timestamp = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S UTC")
     path = log_path()
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -69,7 +71,7 @@ def _run_headless_alert(
 
 
 def fire_background_alarm(alarm: Alarm) -> AlarmFireResult:
-    """Fire an alarm interactively when attached to a TTY, otherwise alert repeatedly."""
+    """Fire interactively when attached to a TTY, otherwise alert repeatedly."""
     local_time = format_local_time(alarm.fire_at_utc, alarm.timezone, with_zone=True)
     if sys.stdin.isatty() and sys.stdout.isatty():
         return fire_terminal_alarm(alarm)

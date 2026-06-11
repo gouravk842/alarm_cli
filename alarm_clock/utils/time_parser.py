@@ -27,6 +27,7 @@ class TimeParseError(ValueError):
 
 
 def resolve_timezone(tz_name: str | None) -> ZoneInfo:
+    """Resolve a timezone name, falling back to system local time or UTC."""
     if not tz_name:
         local_tz = datetime.now().astimezone().tzinfo
         if isinstance(local_tz, ZoneInfo):
@@ -89,6 +90,7 @@ def format_local_time(
     *,
     with_zone: bool = False,
 ) -> str:
+    """Format a UTC fire time in a local timezone for display."""
     tz = resolve_timezone(tz_name)
     local = fire_at_utc.astimezone(tz)
     if with_zone:
@@ -97,6 +99,7 @@ def format_local_time(
 
 
 def format_utc_time(fire_at_utc: datetime) -> str:
+    """Format a UTC timestamp for CLI confirmation output."""
     return fire_at_utc.astimezone(UTC).strftime("%Y-%m-%d %H:%M UTC")
 
 
@@ -104,12 +107,14 @@ def local_schedule_time(
     fire_at_utc: datetime,
     tz_name: str | None = None,
 ) -> tuple[int, int]:
+    """Return the hour/minute used for recurring schedule calculations."""
     tz = resolve_timezone(tz_name)
     local = fire_at_utc.astimezone(tz)
     return local.hour, local.minute
 
 
 def describe_next_fire(fire_at_utc: datetime, tz_name: str | None = None) -> str:
+    """Return a friendly label such as ``today``, ``tomorrow``, or ``Mon``."""
     tz = resolve_timezone(tz_name)
     local = fire_at_utc.astimezone(tz)
     today = datetime.now(tz).date()
@@ -122,6 +127,7 @@ def describe_next_fire(fire_at_utc: datetime, tz_name: str | None = None) -> str
 
 
 def format_relative_delta(target_utc: datetime, *, now_utc: datetime | None = None) -> str:
+    """Format a coarse relative delta for list/set output (no seconds)."""
     now = now_utc or datetime.now(UTC)
     delta = target_utc - now
     if delta.total_seconds() <= 0:
@@ -137,7 +143,3 @@ def format_relative_delta(target_utc: datetime, *, now_utc: datetime | None = No
     if hours:
         return f"{hours}h {minutes}m"
     return f"{minutes}m"
-
-
-def is_tomorrow(fire_at_utc: datetime, tz_name: str | None = None) -> bool:
-    return describe_next_fire(fire_at_utc, tz_name) == "tomorrow"

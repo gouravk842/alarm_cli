@@ -8,7 +8,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-from alarm_clock.storage.json_store import DEFAULT_CONFIG_DIR, get_config_dir
+from alarm_clock.storage.json_store import get_config_dir
 from alarm_clock.utils.time_parser import TimeParseError
 from alarm_clock.utils.timezone_config import resolve_timezone_name
 
@@ -21,6 +21,8 @@ class ConfigError(ValueError):
 
 @dataclass(frozen=True)
 class AppConfig:
+    """Effective user defaults loaded from config.toml."""
+
     default_snooze_minutes: int = 5
     sound_enabled: bool = True
     notifications_enabled: bool = True
@@ -28,6 +30,7 @@ class AppConfig:
 
 
 def config_path(config_dir: Path | None = None) -> Path:
+    """Return the path to config.toml."""
     return (config_dir or get_config_dir()) / CONFIG_FILENAME
 
 
@@ -57,6 +60,7 @@ def _parse_timezone(value: Any) -> str | None:
 
 
 def _settings_table(raw: dict[str, Any]) -> dict[str, Any]:
+    """Support both flat config.toml and ``[alarm_clock]`` tables."""
     if "alarm_clock" in raw and isinstance(raw["alarm_clock"], dict):
         return raw["alarm_clock"]
     return raw
@@ -103,8 +107,10 @@ def load_config(path: Path | None = None) -> AppConfig:
 
 @lru_cache(maxsize=1)
 def get_app_config() -> AppConfig:
+    """Return cached configuration for the process lifetime."""
     return load_config()
 
 
 def reset_app_config_cache() -> None:
+    """Clear cached config (used by tests and after file edits)."""
     get_app_config.cache_clear()

@@ -5,40 +5,31 @@ from __future__ import annotations
 import logging
 import platform
 import shutil
-import subprocess
-from typing import Optional
 
 from alarm_clock.core.models import Alarm
+from alarm_clock.utils.subprocess_helpers import run_quiet_command
 from alarm_clock.utils.time_parser import format_local_time
 
 logger = logging.getLogger(__name__)
 
 
 def _escape_applescript(value: str) -> str:
+    """Escape user text embedded in AppleScript string literals."""
     return value.replace("\\", "\\\\").replace('"', '\\"')
 
 
 def _run_command(command: list[str]) -> bool:
-    try:
-        subprocess.run(
-            command,
-            check=False,
-            timeout=5,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
-        return True
-    except (OSError, subprocess.SubprocessError) as exc:
-        logger.debug("Notification command failed (%s): %s", command[0], exc)
-        return False
+    return run_quiet_command(command)
 
 
 def _notification_message(alarm: Alarm) -> tuple[str, str]:
+    """Build the title and body shown in desktop notifications."""
     local_time = format_local_time(alarm.fire_at_utc, alarm.timezone, with_zone=True)
     return "Alarm Clock", f"{alarm.label} — {local_time}"
 
 
 def _send_via_plyer(alarm: Alarm) -> bool:
+    """Send a notification through plyer when installed."""
     try:
         from plyer import notification
     except ImportError:
@@ -60,6 +51,7 @@ def _send_via_plyer(alarm: Alarm) -> bool:
 
 
 def _send_macos_notification(alarm: Alarm) -> bool:
+    """Send a native macOS notification via ``osascript``."""
     if not shutil.which("osascript"):
         return False
 
@@ -72,6 +64,7 @@ def _send_macos_notification(alarm: Alarm) -> bool:
 
 
 def _send_linux_notification(alarm: Alarm) -> bool:
+    """Send a native Linux notification via ``notify-send``."""
     if not shutil.which("notify-send"):
         return False
 
@@ -80,6 +73,7 @@ def _send_linux_notification(alarm: Alarm) -> bool:
 
 
 def _send_via_platform_fallback(alarm: Alarm) -> bool:
+    """Try built-in OS tools when plyer is unavailable."""
     system = platform.system()
     if system == "Darwin":
         return _send_macos_notification(alarm)
@@ -96,6 +90,7 @@ def send_system_notification(alarm: Alarm) -> bool:
 
 
 def notification_available() -> bool:
+    """Return whether any notification backend is available on this system."""
     if _plyer_available():
         return True
     system = platform.system()

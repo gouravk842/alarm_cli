@@ -13,13 +13,15 @@ from typing import Optional
 
 from alarm_clock.core.models import Alarm
 
-DEFAULT_CONFIG_DIR = Path.home() / ".config" / "alarm-clock"
 ALARMS_FILENAME = "alarms.json"
 SCHEMA_VERSION = 1
 
 
 def get_config_dir() -> Path:
-    """Return the active config directory (respects HOME at call time)."""
+    """Return the config directory (respects HOME and XDG_CONFIG_HOME at call time)."""
+    xdg_config_home = os.environ.get("XDG_CONFIG_HOME")
+    if xdg_config_home:
+        return Path(xdg_config_home) / "alarm-clock"
     return Path.home() / ".config" / "alarm-clock"
 
 
@@ -75,7 +77,7 @@ class AlarmStore:
         return alarms, next_id
 
     def save(self, alarms: list[Alarm], next_id: Optional[int] = None) -> None:
-        """Persist alarms atomically."""
+        """Persist alarms atomically via write-temp-then-rename."""
         self.path.parent.mkdir(parents=True, exist_ok=True)
 
         if next_id is None:
@@ -95,6 +97,7 @@ class AlarmStore:
                 handle.write(encoded)
                 handle.flush()
                 os.fsync(handle.fileno())
+            # Atomic on POSIX: readers never see a partially written file.
             os.replace(temp_path, self.path)
         except Exception:
             with suppress(OSError):

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import datetime
 
 from rich.console import Console, Group
 from rich.live import Live
@@ -11,7 +11,7 @@ from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
 
-from alarm_clock.core.models import Alarm
+from alarm_clock.core.models import Alarm, active_alarms
 from alarm_clock.core.scheduler import AlarmScheduler
 from alarm_clock.ui.formatting import format_countdown, format_status_badge
 from alarm_clock.utils.recurrence import format_repeat
@@ -23,6 +23,8 @@ console = Console()
 
 @dataclass
 class LiveRunDisplay:
+    """Render a Rich live panel while the foreground scheduler runs."""
+
     scheduler: AlarmScheduler
     tz_name: str | None = None
 
@@ -37,7 +39,7 @@ class LiveRunDisplay:
             console.print("\n[dim]Alarm scheduler stopped.[/dim]")
 
     def _run_live_session(self) -> None:
-        """One live panel session; ends when an alarm fires so the UI can reset."""
+        """Run one live panel; exit when an alarm fires so Rich state can reset."""
         with Live(
             self.render(),
             console=console,
@@ -52,6 +54,7 @@ class LiveRunDisplay:
                 self.scheduler.sleep_fn(self.scheduler.poll_interval)
 
     def render(self) -> Panel:
+        """Build the current live countdown panel."""
         self.scheduler.manager.reload()
         active = self._active_alarms()
         next_alarm = self._next_alarm(active)
@@ -85,11 +88,7 @@ class LiveRunDisplay:
         return Panel(body, border_style="cyan", padding=(1, 2))
 
     def _active_alarms(self) -> list[Alarm]:
-        return [
-            alarm
-            for alarm in self.scheduler.manager.alarms
-            if alarm.status in {"active", "snoozed"}
-        ]
+        return active_alarms(self.scheduler.manager.alarms)
 
     def _next_alarm(self, active: list[Alarm]) -> Alarm | None:
         if not active:
@@ -97,6 +96,7 @@ class LiveRunDisplay:
         return min(active, key=lambda item: item.fire_at_utc)
 
     def _upcoming_table(self, active: list[Alarm], now: datetime) -> Table:
+        """Render up to five upcoming alarms beneath the main countdown."""
         table = Table(show_header=True, header_style="bold", box=None, padding=(0, 1))
         table.add_column("ID", justify="right", style="bold")
         table.add_column("Label")

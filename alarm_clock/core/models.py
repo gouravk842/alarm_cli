@@ -1,4 +1,4 @@
-"""Core alarm data model."""
+"""Core alarm data model and shared domain helpers."""
 
 from __future__ import annotations
 
@@ -6,15 +6,27 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any, Literal, Optional
 
+# Status values persisted in alarms.json.
 AlarmStatus = Literal["active", "paused", "snoozed", "fired"]
+
+# Alarms in these states are watched by the scheduler.
+ACTIVE_ALARM_STATUSES = frozenset({"active", "snoozed"})
+
+
+def active_alarms(alarms: list[Alarm]) -> list[Alarm]:
+    """Return alarms that are eligible to fire."""
+    return [alarm for alarm in alarms if alarm.status in ACTIVE_ALARM_STATUSES]
 
 
 def utc_now() -> datetime:
+    """Return the current time as a timezone-aware UTC datetime."""
     return datetime.now(UTC)
 
 
 @dataclass
 class Alarm:
+    """A single alarm stored in UTC and displayed in a local timezone."""
+
     id: int
     label: str
     fire_at_utc: datetime
@@ -27,6 +39,7 @@ class Alarm:
     created_at_utc: datetime = field(default_factory=utc_now)
 
     def to_dict(self) -> dict[str, Any]:
+        """Serialize the alarm for JSON storage."""
         payload = {
             "id": self.id,
             "label": self.label,
@@ -46,6 +59,7 @@ class Alarm:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Alarm:
+        """Build an alarm from a JSON object."""
         return cls(
             id=int(data["id"]),
             label=str(data["label"]),
@@ -61,12 +75,14 @@ class Alarm:
 
 
 def _format_dt(value: datetime) -> str:
+    """Normalize datetimes to UTC ISO-8601 strings for storage."""
     if value.tzinfo is None:
         value = value.replace(tzinfo=UTC)
     return value.astimezone(UTC).isoformat()
 
 
 def _parse_dt(value: str | datetime) -> datetime:
+    """Parse stored datetimes and always return UTC."""
     if isinstance(value, datetime):
         parsed = value
     else:

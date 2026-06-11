@@ -325,6 +325,5 @@ Snooze **does work** on the interactive fire screen (`S` key) during `alarm run`
 
 ## Further reading
 
-- [Command Reference](COMMAND_REFERENCE.md) — example for every command
 - [Developer Guide](DEVELOPER_GUIDE.md) — architecture, libraries, and internals
-- [README](../README.md) — project overview and quick links
+- [README](../README.md) — project overview and command examples

@@ -17,6 +17,7 @@ console = Console()
 
 
 def _table_caption(alarms: list[Alarm], display_tz: str | None) -> str:
+    """Describe which timezone(s) appear in the alarm table."""
     if display_tz:
         return f"Times shown in {format_timezone_label(display_tz)}"
 
@@ -34,6 +35,7 @@ def render_alarm_table(
     tz_name: str | None = None,
     show_utc: bool = False,
 ) -> None:
+    """Print a Rich table of alarms to the terminal."""
     if not alarms:
         console.print("[dim]No alarms scheduled.[/dim]")
         return

@@ -25,6 +25,7 @@ def resolve_timezone_name(tz_name: str | None) -> str | None:
 
 
 def format_timezone_label(tz_name: str | None) -> str:
+    """Return a human-readable timezone label for CLI output."""
     if tz_name:
         return tz_name
     detected = default_timezone_name()

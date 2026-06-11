@@ -18,6 +18,7 @@ WEEKDAY_TO_NAME = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 
 
 def normalize_repeat(repeat: str | None) -> str | None:
+    """Validate and normalize a repeat pattern from CLI input."""
     if repeat is None:
         return None
 
@@ -45,6 +46,7 @@ def normalize_repeat(repeat: str | None) -> str | None:
 
 
 def format_repeat(repeat: str | None) -> str:
+    """Return a short human-readable repeat label."""
     if not repeat:
         return "once"
     if repeat == "weekdays":
@@ -72,6 +74,7 @@ def _day_name(moment: datetime, tz_name: str | None = None) -> str:
 
 
 def schedule_time(alarm: Alarm, tz_name: str | None = None) -> tuple[int, int]:
+    """Return the local hour/minute that define a recurring alarm."""
     if alarm.schedule_hour is not None and alarm.schedule_minute is not None:
         return alarm.schedule_hour, alarm.schedule_minute
     tz = resolve_timezone(tz_name)

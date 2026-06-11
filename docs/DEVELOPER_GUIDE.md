@@ -22,7 +22,6 @@ For end-user instructions, see [User Guide](USER_GUIDE.md).
 12. [Build and implementation order](#build-and-implementation-order)
 13. [Testing strategy](#testing-strategy)
 14. [Extending the project](#extending-the-project)
-15. [AI-assisted development notes](#ai-assisted-development-notes)
 
 ---
 
@@ -106,10 +105,9 @@ alarm_clock_cli/
 │   │   ├── json_store.py        # Atomic JSON read/write
 │   │   └── config_store.py      # config.toml loader
 │   ├── notification/
-│   │   ├── dispatch.py          # Orchestrates notify + sound
 │   │   ├── terminal.py          # Interactive fire path
 │   │   ├── background.py        # Headless fire path
-│   │   ├── system.py            # plyer OS notifications
+│   │   ├── system.py            # OS notifications (plyer + fallbacks)
 │   │   └── sound.py             # afplay / winsound / paplay
 │   ├── ui/
 │   │   ├── tables.py            # alarm list rendering
@@ -124,7 +122,7 @@ alarm_clock_cli/
 │       ├── time_parser.py       # 12h/24h parsing, display helpers
 │       ├── recurrence.py        # Repeat patterns, next-fire calculation
 │       └── timezone_config.py   # Timezone name resolution
-├── tests/                       # pytest suite (72 tests)
+├── tests/                       # pytest suite
 ├── docs/
 │   ├── USER_GUIDE.md
 │   └── DEVELOPER_GUIDE.md
@@ -194,8 +192,8 @@ LiveRunDisplay.run()
                               ├─► manager.reload()     re-read JSON
                               ├─► find due alarms      fire_at_utc <= now
                               ├─► fire_terminal_alarm()
-                              │       ├─ announce_alarm()  OS notify + sound
-                              │       └─ show_alarm_screen()  S/D/snooze UI
+                              │       ├─ send_system_notification()  OS notify
+                              │       └─ show_alarm_screen()  any-key dismiss + snooze UI
                               └─► handle result
                                       dismiss → mark fired / re-arm recurring
                                       snooze  → fire_at = now + N minutes
@@ -387,16 +385,21 @@ Operations:
 
 ## Notification system
 
-### Dispatch pipeline (`notification/dispatch.py`)
+### Foreground path (`notification/terminal.py` + `ui/alarm_screen.py`)
 
 ```python
-announce_alarm(alarm):
-    if config.notifications_enabled:
-        send_system_notification(alarm)    # plyer
-    if config.sound_enabled:
-        play_alarm_sound()                 # platform-specific
-    elif allow_terminal_bell:
-        ring_terminal_bell()               # \a fallback
+fire_terminal_alarm(alarm):
+    send_system_notification(alarm)   # once at start
+    show_alarm_screen(alarm)          # repeating sound + any-key dismiss
+```
+
+### Background path (`notification/background.py`)
+
+```python
+fire_background_alarm(alarm):
+    if TTY attached → fire_terminal_alarm()
+    else → repeat send_system_notification() + play_alarm_sound_async()
+           for ~60 seconds, then auto-dismiss
 ```
 
 ### Platform sound (`notification/sound.py`)
@@ -506,9 +509,8 @@ pytest tests/test_time_parser.py   # single module
 | `test_timezone.py` | Cross-timezone set/display |
 | `test_daemon_control.py` | PID file, stale cleanup |
 | `test_daemon_worker.py` | Worker loop |
-| `test_notifications.py` | plyer integration (mocked) |
+| `test_notifications.py` | OS notification helpers and fallbacks |
 | `test_sound.py` | Platform sound detection (mocked) |
-| `test_dispatch.py` | Notification + sound orchestration |
 | `test_config_store.py` | TOML loading and validation |
 | `test_cli_smoke.py` | End-to-end Typer CLI invocations |
 | `test_background_fire.py` | Headless fire path |
@@ -543,27 +545,9 @@ Priority stubs in `cli/commands.py`:
 ### Add a new notification backend
 
 1. Create module under `notification/`
-2. Call from `dispatch.announce_alarm()`
-3. Respect `config.notifications_enabled`
+2. Call from `fire_terminal_alarm()` or `_run_headless_alert()` as appropriate
+3. Respect `config.notifications_enabled` / `config.sound_enabled`
 4. Fail silently with `logger.debug`
-
----
-
-## AI-assisted development notes
-
-This project was developed with AI (Cursor) as a **design and implementation partner**:
-
-1. **Requirements** — Open-ended brief expanded via `feature_doc.js` into a prioritized spec (P1/P2/P3), CLI reference, edge-case appendix, and 12-step plan.
-
-2. **Architecture decisions** — AI proposed and documented trade-offs (JSON vs SQLite, polling vs APScheduler, UTC storage). Human review accepted or adjusted each choice.
-
-3. **Incremental delivery** — One working step at a time; no stubbed multi-file scaffolding. Each step had a concrete "done when" criterion.
-
-4. **Test-driven verification** — AI wrote tests alongside features; 72 tests guard parsing, storage, scheduling, and CLI paths.
-
-5. **Documentation** — AI generated initial README and these guides; intended for human review before submission.
-
-The AI accelerated boilerplate and edge-case identification. **Design intent and final code structure** follow the documented plan rather than ad-hoc generation.
 
 ---
 
