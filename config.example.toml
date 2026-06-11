@@ -1,0 +1,7 @@
+# Example Alarm Clock CLI configuration
+# Copy to ~/.config/alarm-clock/config.toml
+
+default_snooze_minutes = 10
+sound_enabled = true
+notifications_enabled = true
+timezone = "US/Eastern"

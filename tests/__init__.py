@@ -1,0 +1,1 @@
+"""Alarm Clock CLI tests."""

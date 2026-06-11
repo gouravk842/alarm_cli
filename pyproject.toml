@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "alarm-clock-cli"
+version = "0.1.0"
+description = "A polished command-line alarm clock"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "Gourav Kumar" }]
+dependencies = [
+    "typer>=0.12",
+    "rich>=13",
+]
+
+[project.optional-dependencies]
+notifications = [
+    "plyer>=2.1",
+    "readchar>=4.0",
+]
+dev = [
+    "pytest>=7",
+    "alarm-clock-cli[notifications]",
+]
+
+[project.scripts]
+alarm = "alarm_clock.cli:app"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["alarm_clock*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
